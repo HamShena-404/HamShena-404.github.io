@@ -1,0 +1,23 @@
+[
+  {
+    "id": "001",
+    "category": "ZETA",
+    "title": "キャラクターの深層心理分析",
+    "description": "性格・価値観を掘り下げるサンプル。",
+    "prompt": "以下のキャラクターについて、性格、価値観、過去の経験、深層心理を分析してください。"
+  },
+  {
+    "id": "002",
+    "category": "PixAI",
+    "title": "イラストの画風調整",
+    "description": "画像生成用のサンプル。",
+    "prompt": "expressive hand-drawn ink linework, varied line weight, sculpted cel shading"
+  },
+  {
+    "id": "003",
+    "category": "ChatGPT",
+    "title": "オリジナル世界観の構築",
+    "description": "物語の世界観を考えるサンプル。",
+    "prompt": "独自性のある世界観と、その世界の社会構造、文化、登場人物を考案してください。"
+  }
+]
