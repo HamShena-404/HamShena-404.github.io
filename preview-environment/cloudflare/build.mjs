@@ -65,7 +65,7 @@ async function buildSite(path) {
     ".jpeg", ".webp", ".gif", ".svg", ".ico", ".woff", ".woff2", ".otf", ".ttf"]);
   for (const file of git("ls-files", "-z").split("\0").filter(Boolean)) {
     const parts = file.split("/");
-    if (parts.some(part => part.startsWith(".") || part === "preview-environment" ||
+    if (parts.some(part => part.startsWith(".") || part === "preview-environment" || part === "cms" ||
         part === "__ham404" || part === "node_modules") ||
         !extensions.has(extname(file).toLowerCase())) continue;
     const source = join(repo, file);

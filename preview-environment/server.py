@@ -45,7 +45,7 @@ def origin(value):
 def site_path(path):
     parts = PurePosixPath(path).parts
     return bool(parts) and all(
-        part not in {"/", "preview-environment"} and not part.startswith(".")
+        part not in {"/", "preview-environment", "cms"} and not part.startswith(".")
         and "\\" not in part and ":" not in part
         for part in parts
     )
