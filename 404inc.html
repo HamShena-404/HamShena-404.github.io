@@ -458,7 +458,7 @@ document.getElementById('resDesc').textContent=r.desc;
 document.getElementById('resQuote').textContent=r.quote;
 document.getElementById('resSpec').innerHTML=r.spec.map(s=>`<div><b>${s[0]}：</b> ${s[1]}</div>`).join("");
 document.getElementById('resChips').innerHTML=r.chips.map(c=>`<span class="chip">${c}</span>`).join("");
-const share=`\n私は「${r.dept}」に配属されました。\n担当幹部は ${r.cadre}（${r.aka}）\n\n▷渋谷の裏側を覗きますか？\nあなたも診断してみて👇\n#404inc #入所診断\n${ZETA_URL}`;
+const share=`\n私は「${r.dept}」に配属されました。\n担当幹部は ${r.cadre}（${r.aka}）\n\n▷渋谷の裏側を覗きますか？\nあなたも診断してみて👇\n#404inc #入所診断\nhttps://hamshena-404.github.io/404inc.html`;
 document.getElementById('shareText').textContent=share;
 document.getElementById('xShare').href="https://twitter.com/intent/tweet?text="+encodeURIComponent(share);
 card.classList.add('show');
