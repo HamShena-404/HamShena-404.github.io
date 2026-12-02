@@ -2,6 +2,8 @@
 
 import argparse
 import base64
+import hashlib
+import html
 import io
 import json
 import mimetypes
@@ -113,13 +115,15 @@ class Handler(BaseHTTPRequestHandler):
         self.site = site
         super().__init__(*args, **kwargs)
 
-    def reply(self, status, content, mime="text/plain; charset=utf-8"):
+    def reply(self, status, content, mime="text/plain; charset=utf-8", *, headers=None, csp=""):
         self.send_response(status)
         self.send_header("Content-Type", mime)
         self.send_header("Content-Length", str(len(content)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
+        for name, value in (headers or {}).items():
+            self.send_header(name, value)
         if self.site:
             self.send_header("Content-Security-Policy",
                              f"frame-ancestors {self.config.control_origin}; object-src 'none'")
@@ -127,13 +131,33 @@ class Handler(BaseHTTPRequestHandler):
             site = self.config.site_origin or ""
             self.send_header("Content-Security-Policy",
                              "default-src 'self'; object-src 'none'; base-uri 'none'; "
-                              f"frame-ancestors 'none'; frame-src {PRODUCTION} {site}")
+                              f"frame-ancestors 'none'; frame-src {PRODUCTION} {site}; {csp}")
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(content)
 
     def json(self, status, data):
         self.reply(status, json.dumps(data, ensure_ascii=False).encode(), "application/json")
+
+    def status(self):
+        return {"snapshot": self.snapshots.current, "site": self.config.site_origin,
+                "production": PRODUCTION, "defaultBranch": DEFAULT_BRANCH}
+
+    def control_page(self):
+        style = (ROOT / "style.css").read_text(encoding="utf-8")
+        script = (ROOT / "app.js").read_text(encoding="utf-8")
+        template = (ROOT / "index.html").read_text(encoding="utf-8")
+        config = html.escape(json.dumps(self.status(), ensure_ascii=False), quote=True)
+        page = (template.replace("<!-- preview-config -->", config)
+                .replace("<!-- preview-style -->", f"<style>{style}</style>")
+                .replace("<!-- preview-script -->", f"<script>{script}</script>"))
+
+        def digest(source):
+            return base64.b64encode(hashlib.sha256(source.encode()).digest()).decode()
+
+        policy = (f"style-src 'self' 'sha256-{digest(style)}'; "
+                  f"script-src 'self' 'sha256-{digest(script)}'; font-src 'self'")
+        self.reply(200, page.encode(), "text/html; charset=utf-8", csp=policy)
 
     def do_HEAD(self):
         self.do_GET()
@@ -144,11 +168,13 @@ class Handler(BaseHTTPRequestHandler):
             self.get_site(path)
             return
         if path == "/api/status":
-            self.json(200, {"snapshot": self.snapshots.current, "site": self.config.site_origin,
-                            "production": PRODUCTION, "defaultBranch": DEFAULT_BRANCH})
+            self.json(200, self.status())
             return
-        if path in {"/", "/style.css", "/app.js"}:
-            filename = ROOT / ("index.html" if path == "/" else path.lstrip("/"))
+        if path == "/":
+            self.control_page()
+            return
+        if path in {"/style.css", "/app.js"}:
+            filename = ROOT / path.lstrip("/")
             self.reply(200, filename.read_bytes(), mimetypes.guess_type(filename)[0] + "; charset=utf-8")
             return
         if path.startswith("/fonts/"):
@@ -159,6 +185,10 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(404, b"Not found")
 
     def get_site(self, path):
+        if path == "/" and self.snapshots.current:
+            location = "/s/" + self.snapshots.current["sha"] + "/"
+            self.reply(302, b"", headers={"Location": location})
+            return
         match = re.fullmatch(r"/s/([0-9a-f]{40})/(.*)", path)
         if match:
             sha, name = match.groups()

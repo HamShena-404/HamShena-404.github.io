@@ -20,6 +20,8 @@ let automatic = true;
 let zoom = 1;
 let config;
 let snapshot;
+let revisionTimer;
+let managedNavigation = 0;
 
 function draw() {
   const style = getComputedStyle(viewport);
@@ -46,18 +48,42 @@ function setSize(w, h, custom = true) {
   draw();
 }
 
-function updateSource() {
+function updateSource({ reload = false } = {}) {
   if (!config) return;
-  const work = source.value === "branch" && snapshot && config.site;
-  const url = work ? `${config.site}/s/${snapshot.sha}/` : `${config.production}/`;
-  frame.allow = `clipboard-write ${new URL(url).origin}; fullscreen ${new URL(url).origin}`;
-  if (frame.getAttribute("src") !== url) frame.src = url;
+  clearTimeout(revisionTimer);
+  const work = source.value === "branch" && config.site && (config.managed || snapshot);
+  const url = work
+    ? (config.managed ? `${config.site}/` : `${config.site}/s/${snapshot.sha}/`)
+    : `${config.production}/`;
+  const origin = new URL(url).origin;
+  frame.allow = `clipboard-write ${origin}; fullscreen ${origin}`;
+  const frameUrl = work && config.managed ? `${url}?preview=${++managedNavigation}` : url;
+  if (reload || frame.getAttribute("src") !== frameUrl) frame.src = frameUrl;
   direct.href = url;
   direct.hidden = false;
-  byId("revision").textContent = work
-    ? `制作ブランチ / ${snapshot.branch} / ${snapshot.sha}`
-    : "本番サイト / GitHub Pages";
+  if (!work) {
+    byId("revision").textContent = "本番サイト / GitHub Pages";
+  } else if (config.managed) {
+    byId("revision").textContent = `制作ブランチ / ${config.defaultBranch} / SHA 確認中…`;
+    revisionTimer = setTimeout(() => {
+      byId("revision").textContent = `制作ブランチ / ${config.defaultBranch} / SHA 未確認`;
+      status.textContent = "制作サイトを別タブで開いて認証し、戻って再読み込みしてください。";
+    }, 8000);
+  } else {
+    byId("revision").textContent = `制作ブランチ / ${snapshot.branch} / ${snapshot.sha}`;
+  }
 }
+
+window.addEventListener("message", (event) => {
+  if (!config?.managed || source.value !== "branch" ||
+      event.origin !== config.site || event.source !== frame.contentWindow) return;
+  const report = event.data;
+  if (report?.type !== "ham404-revision" || report.branch !== config.defaultBranch ||
+      typeof report.sha !== "string" || !/^[0-9a-f]{40}$/.test(report.sha)) return;
+  clearTimeout(revisionTimer);
+  byId("revision").textContent = `制作ブランチ / ${report.branch} / ${report.sha}`;
+  status.textContent = "";
+});
 
 preset.addEventListener("change", () => {
   if (preset.value !== "custom") setSize(...preset.value.split(",").map(Number), false);
@@ -90,12 +116,20 @@ fit.addEventListener("click", () => {
   automatic = true;
   draw();
 });
-source.addEventListener("change", updateSource);
+source.addEventListener("change", () => {
+  status.textContent = "";
+  updateSource();
+});
 new ResizeObserver(draw).observe(viewport);
 
 byId("branch-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!config?.site || refresh.disabled) return;
+  if (config.managed) {
+    status.textContent = "";
+    updateSource({ reload: true });
+    return;
+  }
   refresh.disabled = true;
   status.textContent = "GitHub から取得中…";
   try {
@@ -104,6 +138,9 @@ byId("branch-form").addEventListener("submit", async (event) => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ branch: branch.value.trim() }),
     });
+    if (!response.headers.get("Content-Type")?.includes("application/json")) {
+      throw new Error(`取得先から JSON が返りませんでした（HTTP ${response.status}）。`);
+    }
     const result = await response.json();
     if (!response.ok) throw new Error(result.error);
     snapshot = result.snapshot;
@@ -117,7 +154,7 @@ byId("branch-form").addEventListener("submit", async (event) => {
   }
 });
 
-async function initialize() {
+function initialize() {
   refresh.disabled = true;
   if (compact.matches) {
     preset.value = "390,844";
@@ -125,15 +162,17 @@ async function initialize() {
     byId("controls").open = false;
   }
   try {
-    const response = await fetch("/api/status");
-    if (!response.ok) throw new Error();
-    config = await response.json();
+    config = JSON.parse(document.body.dataset.previewConfig);
     snapshot = config.snapshot;
     branch.value = snapshot?.branch ?? config.defaultBranch;
     branchOption.disabled = !config.site;
     branch.disabled = !config.site;
     refresh.disabled = !config.site;
-    if (config.site && snapshot) source.value = "branch";
+    if (config.site && (config.managed || snapshot)) source.value = "branch";
+    if (config.managed) {
+      branch.readOnly = true;
+      refresh.textContent = "再読み込み";
+    }
     if (!config.site) status.textContent = "制作ブランチ用の認証付き HTTP プレビューが未設定です。";
     updateSource();
   } catch {
