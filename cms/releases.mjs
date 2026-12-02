@@ -25,6 +25,11 @@ async function translateImages(kind,payload,github,head,bucket,includeBytes) {
   if(!payload.deleted)for(const field of schema(kind).images) {
     entry[field]=Array.isArray(entry[field])?await Promise.all(entry[field].map(translate)):await translate(entry[field]||"");
   }
+  if(!payload.deleted&&kind==="prompt"&&Array.isArray(entry.generationSettingsImages)) {
+    const settings=[];
+    for(const row of entry.generationSettingsImages) settings.push({...row,image:await translate(row.image)});
+    entry.generationSettingsImages=settings;
+  }
   if([...images.values()].reduce((sum,x)=>sum+x.size,0)>8*1024*1024)throw new HttpError(413,"一度に反映する画像が 8 MB を超えています。");
   return {payload:{...payload,entry},images};
 }

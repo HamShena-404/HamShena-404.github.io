@@ -1,5 +1,6 @@
+export const promptServices = {zeta:"zeta",pixai:"PixAI",nai:"NAI（NovelAI）"};
 export const schemas = {
-  prompt: { file: "prompts.txt", fields: { title:"タイトル",category:"カテゴリー",description:"説明文",prompt:"プロンプト本文",image:"生成サンプル画像",tags:"タグ" }, required:["title","category","prompt"], arrays:["tags"], images:["image"] },
+  prompt: { file: "prompts.txt", fields: { title:"タイトル",category:"カテゴリー",description:"説明文",prompt:"POSITIVE PROMPT",image:"GENERATION SAMPLES / 生成サンプル画像",tags:"タグ" }, required:["title","category","prompt"], arrays:["tags"], images:["image"] },
   character: { file:"characters.txt", fields:{ name:"名前",en:"英字表記",summary:"短い紹介文",image:"メイン画像",profile:"公開プロフィール",fashion:"服装",spotify:"Spotify プレイリスト",zeta:"zeta URL",gallery:"ギャラリー画像" }, required:["name"], arrays:["gallery"],images:["image","gallery"] },
   guide: { file:"guides.txt", fields:{ title:"タイトル",en:"英字タイトル",category:"カテゴリー",summary:"短い紹介文",body:"解説本文",prompt:"コピー用プロンプト",images:"参考画像",links:"参考リンク" }, required:["title","prompt"],arrays:["images","links"],images:["images"] },
 };
@@ -46,8 +47,38 @@ export function normalize(kind,id,input,base={}, { legacy=false }={}) {
     // Keep absent optional fields absent when importing legacy records.
     if(!legacy || Object.hasOwn(input,key)) entry[key]=value;
   }
+  if(kind==="prompt") normalizePromptDetails(entry,input,legacy);
   if(new TextEncoder().encode(JSON.stringify(entry)).length>800000) fail("登録データが大きすぎます。");
   return entry;
+}
+function normalizePromptDetails(entry,input,legacy) {
+  const service=input.service ?? "";
+  if(typeof service!=="string"||(service!==""&&!Object.hasOwn(promptServices,service))) fail("生成サービスが不正です。");
+  const extras={service};
+  for(const key of ["negativePrompt","generationNotes"]) {
+    const value=input[key]??"";
+    if(typeof value!=="string"||value.length>100000) fail("生成設定またはプロンプトが長すぎます。");
+    extras[key]=value;
+  }
+  for(const [key,label,body,limit] of [
+    ["characterPrompts","name","prompt",100000],
+    ["generationSettingsImages","caption","image",2048],
+  ]) {
+    const values=input[key]??[];
+    if(!Array.isArray(values)||values.length>24) fail("各リストは24件までです。");
+    extras[key]=values.map(row=>{
+      if(!row||Array.isArray(row)||typeof row!=="object"||typeof row[body]!=="string"||
+        !row[body].trim()||row[body].length>limit||
+        (row[label]!=null&&(typeof row[label]!=="string"||row[label].length>2048))) fail("リストの入力内容を確認してください。");
+      if(body==="image")link(row.image,true,true);
+      return {[body]:row[body],[label]:row[label]??""};
+    });
+  }
+  for(const [key,value] of Object.entries(extras)) {
+    if(!Object.hasOwn(input,key))continue;
+    if(!legacy&&(value===""||Array.isArray(value)&&!value.length)&&!Object.hasOwn(entry,key))continue;
+    entry[key]=value;
+  }
 }
 export function parseCollection(kind,text) {
   let entries;

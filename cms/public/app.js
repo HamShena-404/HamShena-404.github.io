@@ -107,6 +107,69 @@ function attachment(field,input){
   input.addEventListener("change",show);
   label.append(file);container.append(label,figures);show();return container;
 }
+function promptList(title,key,rows,{note,body,image=false}){
+  const group=element("fieldset"),list=element("div"),add=element("button","追加");
+  group.id=key;group.append(element("legend",title),list,add);add.type="button";
+  function append(row={}){
+    if(list.children.length>=24){status("各リストは24件までです。");return;}
+    const line=element("div"),noteLabel=element("label",note),bodyLabel=element("label",body);
+    const noteInput=element("input"),bodyInput=element(image?"input":"textarea");
+    line.className="prompt-row";noteInput.dataset.note="";bodyInput.dataset.body="";
+    noteInput.value=row[image?"caption":"name"]??"";bodyInput.value=row[image?"image":"prompt"]??"";
+    noteLabel.append(noteInput);bodyLabel.append(bodyInput);
+    line.append(bodyLabel,noteLabel);
+    if(image)line.append(attachment("generationSettingsImage",bodyInput));
+    const actions=element("div");actions.className="row";
+    for(const [caption,change] of [
+      ["↑ 上へ",()=>{if(line.previousElementSibling)list.insertBefore(line,line.previousElementSibling);}],
+      ["↓ 下へ",()=>{if(line.nextElementSibling)list.insertBefore(line.nextElementSibling,line);}],
+      ["削除",()=>line.remove()],
+    ]){
+      const button=element("button",caption);button.type="button";
+      button.onclick=()=>{if(!state.busy){change();setDirty(true);}};
+      actions.append(button);
+    }
+    line.append(actions);list.append(line);
+  }
+  add.onclick=()=>{if(!state.busy){append();setDirty(true);}};
+  rows.forEach(append);
+  return group;
+}
+function promptFields(entry){
+  const fields=$("fields");
+  const label=element("label","生成サービス"),service=element("select");service.id="field-service";
+  service.append(new Option("未設定",""),...Object.entries(state.session.promptServices).map(([key,text])=>new Option(text,key)));
+  service.value=entry.service??"";label.append(service);
+  fields.insertBefore(label,$("field-prompt").closest("label"));
+  const negative=element("label"),negativeText=element("span"),input=element("textarea");
+  input.id="field-negativePrompt";input.value=entry.negativePrompt??"";negative.append(negativeText,input);
+  $("field-prompt").closest("label").after(negative);
+  const characters=promptList("CHARACTER PROMPT","characterPrompts",entry.characterPrompts??[],
+    {note:"キャラクター名（任意）",body:"CHARACTER PROMPT"});
+  negative.after(characters);
+  const notesLabel=element("label","生成設定・補足情報（任意）"),notes=element("textarea");
+  notes.id="field-generationNotes";notes.value=entry.generationNotes??"";notesLabel.append(notes);
+  fields.append(promptList("GENERATION SETTINGS","generationSettingsImages",entry.generationSettingsImages??[],
+    {note:"キャプション（任意）",body:"設定画像の URL またはパス",image:true}),notesLabel);
+  function show(){
+    characters.hidden=service.value!=="nai";
+    negativeText.textContent=service.value==="nai"?"NEGATIVE PROMPT（UC）":"NEGATIVE PROMPT";
+  }
+  service.addEventListener("change",show);show();
+}
+function promptValues(){
+  const read=(id,body,note)=>[...$(id).querySelectorAll(".prompt-row")].map(row=>({
+    [body]:row.querySelector("[data-body]").value,
+    [note]:row.querySelector("[data-note]").value,
+  })).filter(row=>row[body].trim()||row[note].trim());
+  return {
+    service:$("field-service").value,
+    negativePrompt:$("field-negativePrompt").value,
+    generationNotes:$("field-generationNotes").value,
+    characterPrompts:read("characterPrompts","prompt","name"),
+    generationSettingsImages:read("generationSettingsImages","image","caption").map(row=>({...row,image:row.image.trim()})),
+  };
+}
 function open(row){
   state.record=row;
   state.operation=row?.operation??null;
@@ -124,6 +187,7 @@ function open(row){
     label.append(input);$("fields").append(label);
     if(spec.images.includes(field))$("fields").append(attachment(field,input));
   }
+  if(state.kind==="prompt")promptFields(row?.payload.entry??{});
   $("move").replaceChildren(new Option("既存の順番を維持",""),new Option("先頭へ","first"),
     ...state.items.filter(x=>x.id!==row?.id&&!x.payload.deleted).map(x=>new Option(itemName(x)+" の後ろ",x.id)));
   $("move").value=row?.payload.move??"";
@@ -137,10 +201,11 @@ function open(row){
 function returnList(){state.record=null;setDirty(false);$("editor").hidden=true;$("work").classList.remove("editing");renderList();}
 function values(){
   const spec=type();
-  return Object.fromEntries(Object.keys(spec.fields).map(field=>{
+  const original=Object.fromEntries(Object.keys(spec.fields).map(field=>{
     const text=$("field-"+field).value;
     return [field,spec.arrays.includes(field)?text.split(field==="tags"?/[,、]/:/\r?\n/).map(x=>x.trim()).filter(Boolean):text];
   }));
+  return state.kind==="prompt"?{...original,...promptValues()}:original;
 }
 async function saved(action,record,params){
   const row=await api(specPath(action,record?.id??crypto.randomUUID()),{expected:record?.version??0,...params});

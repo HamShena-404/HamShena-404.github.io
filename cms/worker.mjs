@@ -1,4 +1,4 @@
-import {assetKey,HttpError,idPattern,normalize,parseCollection,schema,schemas} from "./model.mjs";
+import {assetKey,HttpError,idPattern,normalize,parseCollection,schema,schemas,promptServices} from "./model.mjs";
 import {csrfToken,enforceWrite,identity,limitedBody} from "./security.mjs";
 import {upload} from "./media.mjs";
 import {repoApi} from "./github.mjs";
@@ -54,7 +54,7 @@ async function api(request,url,claim,env) {
   const db=env.DB;
   const method=request.method, [, , action, kindOrId, rawId]=url.pathname.split("/");
   if(method==="GET"&&url.pathname==="/api/session") return json({
-    csrf:await csrfToken(claim,env),schemas,
+    csrf:await csrfToken(claim,env),schemas,promptServices,
     productionEnabled:env.ENABLE_PRODUCTION==="true"||env.ENABLE_SANDBOX==="true",
     preview:env.PREVIEW_URL??null,
   });

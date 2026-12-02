@@ -59,3 +59,19 @@ HAM_TEST_MODULE=/tmp/ham-cms-test-tools/package.json node cms/tests/integration.
 ```
 
 UI も確認する場合は Playwright のモジュールパスを `HAM_PLAYWRIGHT` に設定します。`HAM_CHROMIUM` で Chromium の実行パスを指定できます。
+
+## PROMPT のデータ形式
+
+既存の `prompt` は POSITIVE PROMPT、`image` は GENERATION SAMPLES としてそのまま使用します。取得済みの旧投稿にサービスを推定して割り当てる処理はありません。既存の `id`、カテゴリー、タグ、画像参照、配列順も維持します。
+
+追加の任意キーは以下のとおりです。
+
+| キー | 内容 |
+| --- | --- |
+| `service` | `zeta`、`pixai`、`nai`。省略または空文字は未設定 |
+| `negativePrompt` | NEGATIVE PROMPT。NAI では UC と表示 |
+| `characterPrompts` | 順序付きの `{name, prompt}` 配列。NAI の詳細で表示。サービスを切り替えても保存済みの内容は保持 |
+| `generationNotes` | 生成設定・補足情報の自由記述 |
+| `generationSettingsImages` | 順序付きの `{image, caption}` 配列。生成サンプルとは別欄に表示 |
+
+D1 の `revisions.payload` は JSON ペイロードのため、スキーマ変更や一括更新は不要です。読み込み、下書き、取り込み、履歴復元、制作反映、選択公開で同じ形式を使用します。設定画像の R2 キーも制作反映時に公開用参照へ変換します。旧 PROMPT 管理画面は既存レコードを展開してから既知の項目だけを更新するため、同じ新仕様データを読み込んで編集すれば追加キーも保持されます。古い時点のエクスポートを丸ごと手動で上書きすると、そのファイルに含まれない更新は失われます。
