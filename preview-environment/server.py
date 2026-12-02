@@ -23,7 +23,7 @@ BRANCH = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,199}")
 MAX_ARCHIVE = 64 * 1024 * 1024
 
 
-def git(*args, cwd=ROOT):
+def git(*args, cwd=ROOT.parent):
     return subprocess.check_output(
         ["git", "-c", "credential.interactive=false", *args],
         cwd=cwd, stderr=subprocess.PIPE, timeout=30,
@@ -77,7 +77,7 @@ class Snapshots:
                 git("fetch", "--no-tags", "--no-recurse-submodules", REMOTE, ref,
                     cwd=self.directory)
             source = ref if local else "FETCH_HEAD"
-            cwd = ROOT if local else self.directory
+            cwd = ROOT.parent if local else self.directory
             sha = git("rev-parse", "--verify", f"{source}^{{commit}}", cwd=cwd).decode().strip()
             destination = self.directory / sha
             if not destination.exists():
