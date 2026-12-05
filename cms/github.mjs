@@ -14,18 +14,17 @@ async function request(url,token,options={}) {
   if(!response.ok) throw new HttpError(502,`GitHub との通信に失敗しました（HTTP ${response.status}）。`);
   return response.json();
 }
+export const productionRepository="HamShena-404/HamShena-404.github.io";
 export function targetBranch(env,target) {
+  if(env.GITHUB_REPOSITORY!==productionRepository) throw new HttpError(403,"対象リポジトリ以外への書き込みはできません。");
   if(target==="preview"&&env.PREVIEW_BRANCH==="feature/preview-environment") return env.PREVIEW_BRANCH;
-  if(target==="production"&&env.PRODUCTION_BRANCH==="main"&&(
-    (env.ENABLE_PRODUCTION==="true"&&env.GITHUB_REPOSITORY==="HamShena-404/HamShena-404.github.io")||
-    (env.ENABLE_SANDBOX==="true"&&env.GITHUB_REPOSITORY!=="HamShena-404/HamShena-404.github.io")
-  )) return env.PRODUCTION_BRANCH;
+  if(target==="production"&&env.PRODUCTION_BRANCH==="main"&&env.ENABLE_PRODUCTION==="true") return env.PRODUCTION_BRANCH;
   throw new HttpError(403,"この反映先への書き込みは無効です。");
 }
 let readToken;
 export function repoApi(env) {
   const repo=env.GITHUB_REPOSITORY;
-  if(!/^[\w-]+\/[\w.-]+$/.test(repo??"")) throw new HttpError(503,"リポジトリ設定を確認してください。");
+  if(repo!==productionRepository) throw new HttpError(503,"リポジトリ設定を確認してください。");
   const root="/repos/"+repo;
   const parts=path=>path.split("/").map(encodeURIComponent).join("/");
   async function authorize(scope) {
@@ -73,6 +72,8 @@ export function repoApi(env) {
       return {ready:items.every(x=>x.result==="success"),items};
     },
     async commit(branch,head,files,id){
+      if(branch!==targetBranch(env,branch==="main"?"production":"preview"))
+        throw new HttpError(403,"この反映先への書き込みは無効です。");
       const [owner,name]=repo.split("/");
       const {token}=await authorize("write");
       const result=await request("/graphql",token,{body:{

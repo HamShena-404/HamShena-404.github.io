@@ -34,10 +34,9 @@ iPhone は写真ライブラリから JPEG、PNG、WebP を選択できます。
 | `GITHUB_APP_ID` / `GITHUB_INSTALLATION_ID` | 対象の App とインストールの ID |
 | `GITHUB_APP_PRIVATE_KEY` | Secret。PKCS#8 の PEM 本文 |
 | `PREVIEW_URL` | 操作画面の HTTPS URL |
-| `PRODUCTION_SITE` | Pages の HTTPS オリジン。末尾スラッシュなし |
-| `ENABLE_PRODUCTION` | 実運用の初期値は `false` |
-| `ENABLE_SANDBOX` | 別リポジトリの検証環境でのみ `true` |
-| `PREVIEW_CONTROL_CHECK` / `PREVIEW_SITE_CHECK` | 検証 Worker の GitHub チェック名。現行 Worker を使う場合は省略可能 |
+| `PRODUCTION_SITE` | Wrangler で指定済みの本番 Pages URL |
+| `ENABLE_PRODUCTION` | Dashboard の実行時変数。承認前は未設定または文字列 `false` |
+| `PREVIEW_CONTROL_CHECK` / `PREVIEW_SITE_CHECK` | 本番制作 Worker の GitHub チェック名。Wrangler で指定済み |
 
 ## 受け入れ確認
 

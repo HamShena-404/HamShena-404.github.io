@@ -13,6 +13,7 @@
   <button type="button" data-kind="character">CHARACTER</button>
   <button type="button" data-kind="guide">GUIDE</button>
  </nav>
+ <p id="page-error" class="operation-error" role="alert" tabindex="-1" hidden></p>
  <p role="status" id="status">読み込み中…</p>
  <div id="work" class="workspace" hidden>
   <section id="catalog" aria-label="コンテンツ一覧">
@@ -29,8 +30,11 @@
   </section>
   <section id="editor" aria-label="コンテンツ編集" hidden>
    <div class="row editor-head"><button id="back">← 一覧</button><h2 id="heading"></h2></div>
+   <p id="editor-error" class="operation-error" role="alert" tabindex="-1" hidden></p>
    <form id="form">
     <div id="fields"></div>
+    <label>公開日の手動設定・訂正（日本時間）<input id="published-on" type="date"><small>空欄の場合は既存の公開日を維持し、初回公開時は当日を記録します。</small></label>
+    <p id="saved-at"></p>
     <label>順番<select id="move"></select></label>
     <button class="primary" type="submit">下書きを保存</button>
    </form>
@@ -38,6 +42,7 @@
     <button id="duplicate">複製</button><button id="delete">削除</button>
     <button id="history">版履歴</button>
    </div>
+   <label id="update-date-choice"><input id="update-date" type="checkbox" checked> 最終更新日を更新する</label>
    <div class="row" id="release">
     <button id="stage">制作反映の差分</button><button id="publish">本番公開の差分</button>
     <button id="check" hidden>実行結果を確認</button>
@@ -47,7 +52,9 @@
  </div>
 </main>
 <dialog id="modal" aria-labelledby="modal-heading">
- <h2 id="modal-heading"></h2><div id="modal-content"></div>
+ <h2 id="modal-heading"></h2>
+ <p id="modal-error" class="operation-error" role="alert" tabindex="-1" hidden></p>
+ <div id="modal-content"></div>
  <div class="row"><button id="close-modal">閉じる</button><button id="confirm-modal" class="primary" hidden>実行</button></div>
 </dialog>
 </body></html>

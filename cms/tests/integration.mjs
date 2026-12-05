@@ -16,14 +16,14 @@ const main="1".repeat(40),preview="2".repeat(40), previewNext="3".repeat(40), pr
 let previewHead=preview,prodHead=main, commits=0, githubCalls=0,failAfterWrite=false,deny=false;
 const data=new Map();
 for(const [kind,count] of [["prompts",1],["characters",1],["guides",6]]){
- const file=execFileSync("git",["show","9f41eda:"+kind+".txt"]);
+ const file=execFileSync("git",["show","30490838266f2352e391b73523cea8deebb84183:"+kind+".txt"]);
  assert.equal(JSON.parse(file.toString().replace(/^\uFEFF/,"")).length,count);
  data.set(main+"/"+kind+".txt",file);
  data.set(preview+"/"+kind+".txt",file);
 }
 const log=[];
-G.intercept({path:/^\/repos\/test\/ham-cms-test\/git\/ref\/heads\//}).reply(200,({path})=>{githubCalls++;return {object:{sha:path.endsWith("/main")?prodHead:previewHead}}}).persist();
-G.intercept({path:/^\/repos\/test\/ham-cms-test\/contents\//}).reply(({path})=>{
+G.intercept({path:/^\/repos\/HamShena-404\/HamShena-404\.github\.io\/git\/ref\/heads\//}).reply(200,({path})=>{githubCalls++;return {object:{sha:path.endsWith("/main")?prodHead:previewHead}}}).persist();
+G.intercept({path:/^\/repos\/HamShena-404\/HamShena-404\.github\.io\/contents\//}).reply(({path})=>{
  githubCalls++;
  const u=new URL(path,"https://api.github.com"),file=decodeURIComponent(u.pathname.split("/contents/")[1]);
  const bytes=data.get(u.searchParams.get("ref")+"/"+file);
@@ -35,9 +35,12 @@ G.intercept({path:/\/actions\/runs/}).reply(200,()=>({workflow_runs:[{name:"page
 G.intercept({path:"/app/installations/20/access_tokens",method:"POST"}).reply(201,{token:"fixture-token",expires_at:"2099-01-01T00:00:00Z"}).persist();
 G.intercept({path:"/graphql",method:"POST"}).reply(({body})=>{
  const i=JSON.parse(typeof body==="string"?body:Buffer.from(body)).variables.input, prod=i.branch.branchName==="main";
- const previous=prod?prodHead:previewHead, next=prod?prodNext:previewNext;
+ const previous=prod?prodHead:previewHead;
+ const next=commits<2?(prod?prodNext:previewNext):(commits+16).toString(16).padStart(40,"0");
  assert.equal(i.expectedHeadOid,previous);
- assert(i.fileChanges.additions.every(x=>x.path==="prompts.txt"||/^cms-media\/[a-f0-9]{64}\.png$/.test(x.path)));
+ assert.equal(i.branch.repositoryNameWithOwner,"HamShena-404/HamShena-404.github.io");
+ assert(["main","feature/preview-environment"].includes(i.branch.branchName));
+ assert(i.fileChanges.additions.every(x=>["prompts.txt","characters.txt","guides.txt"].includes(x.path)||/^cms-media\/[a-f0-9]{64}\.png$/.test(x.path)));
  for(const [k,v] of data)if(k.startsWith(previous+"/"))data.set(next+k.slice(40),v);
  for(const x of i.fileChanges.additions)data.set(next+"/"+x.path,Buffer.from(x.contents,"base64"));
  if(prod)prodHead=next;else previewHead=next;
@@ -45,10 +48,12 @@ G.intercept({path:"/graphql",method:"POST"}).reply(({body})=>{
  commits++;
  return failAfterWrite?{statusCode:502,data:{}}:{statusCode:200,data:{data:{createCommitOnBranch:{commit:{oid:next}}}}};
 }).persist();
-mock.get("https://pages.example.test").intercept({path:/^\/prompts.txt\?cms=/}).reply(200,()=>data.get(prodHead+"/prompts.txt")).persist();
+mock.get("https://hamshena-404.github.io").intercept({path:/^\/(prompts|characters|guides)\.txt\?cms=/})
+ .reply(200,({path})=>data.get(prodHead+path.split("?")[0])).persist();
+for(const head of [main,preview])data.set(head+"/shared.png",Buffer.from("mock shared image"));
 const env={CMS_ORIGIN:origin,ACCESS_ISSUER:issuer,ACCESS_AUD:"cms-aud",OWNER_EMAIL:"owner@example.test",
- CSRF_KEY:"local-only-testing-key-is-more-than-thirty-two",GITHUB_REPOSITORY:"test/ham-cms-test",PRODUCTION_BRANCH:"main",
- PREVIEW_BRANCH:"feature/preview-environment",ENABLE_PRODUCTION:"false",ENABLE_SANDBOX:"true",PRODUCTION_SITE:"https://pages.example.test",
+ CSRF_KEY:"local-only-testing-key-is-more-than-thirty-two",GITHUB_REPOSITORY:"HamShena-404/HamShena-404.github.io",PRODUCTION_BRANCH:"main",
+ PREVIEW_BRANCH:"feature/preview-environment",ENABLE_PRODUCTION:"true",PRODUCTION_SITE:"https://hamshena-404.github.io/",
  GITHUB_APP_ID:"10",GITHUB_INSTALLATION_ID:"20",GITHUB_APP_PRIVATE_KEY:privateKey.export({format:"pem",type:"pkcs8"})};
 const mf=new Miniflare({modules:true,scriptPath:"cms/worker.mjs",compatibilityDate:"2025-07-01",bindings:env,
  d1Databases:["DB"],r2Buckets:["MEDIA"],
@@ -150,12 +155,53 @@ try{
  assert.deepEqual(published[1].characterPrompts,extra.characterPrompts);
  assert(!published.some(x=>x.id==="unapproved"));
  assert.deepEqual(JSON.parse(data.get(main+"/prompts.txt"))[0],published[0]);
+ async function publishFixture(kind,id,version,updateDate=true){
+  const staged=await post(`/api/plan/${kind}/${id}`,{target:"preview",version});
+  assert(staged.id,JSON.stringify(staged));
+  const previewCommit=await post("/api/commit",{plan:staged.id});
+  assert(previewCommit.commit_sha,JSON.stringify(previewCommit));
+  const publicPlan=await post(`/api/plan/${kind}/${id}`,{target:"production",version,updateDate});
+  assert(publicPlan.id,JSON.stringify(publicPlan));
+  const publicCommit=await post("/api/commit",{plan:publicPlan.id});
+  assert(publicCommit.commit_sha,JSON.stringify(publicCommit));
+  assert.equal((await call("/api/operation/"+publicPlan.id)).verified,true);
+  return publicPlan;
+ }
+ const fresh={name:"Fixture character",image:"shared.png"};
+ const companion={title:"Fixture guide",prompt:"Fixture",images:["shared.png"]};
+ assert.equal((await post("/api/save/character/fixture-char",{expected:0,entry:fresh})).version,1);
+ assert.equal((await post("/api/save/guide/fixture-guide",{expected:0,entry:companion})).version,1);
+ const first=await publishFixture("character","fixture-char",1);
+ assert.match(first.after.publishedOn,/^\d{4}-\d{2}-\d{2}$/);
+ assert.equal(first.after.updatedOn,undefined);
+ await publishFixture("guide","fixture-guide",1);
+ assert.equal((await post("/api/save/character/fixture-char",{expected:1,entry:{...fresh,name:"Edited"}})).version,2);
+ const edited=await publishFixture("character","fixture-char",2);
+ assert.equal(edited.after.publishedOn,first.after.publishedOn);
+ assert.equal(edited.after.updatedOn,edited.after.publishedOn);
+ assert.equal((await post("/api/save/guide/fixture-guide",{expected:1,entry:{...companion,title:"Edited guide"}})).version,2);
+ assert.equal((await publishFixture("guide","fixture-guide",2,false)).after.updatedOn,undefined);
+ assert.equal((await post("/api/delete/character/fixture-char",{expected:2})).version,3);
+ assert.equal((await publishFixture("character","fixture-char",3)).after,null);
+ assert.equal(JSON.parse(data.get(prodHead+"/guides.txt")).find(x=>x.id==="fixture-guide").images[0],"shared.png");
+ assert(data.has(prodHead+"/shared.png"));
+ assert.equal((await post("/api/restore/character/fixture-char",{expected:3,version:2})).version,4);
+ const restored=await publishFixture("character","fixture-char",4,false);
+ assert.equal(restored.after.image,"shared.png");
+ assert.equal(restored.after.publishedOn,edited.after.publishedOn);
+ assert.equal(restored.after.updatedOn,edited.after.updatedOn);
  const {applySelection}=await import("../model.mjs");
  const untouched=[{id:"a"},{id:"b"},{id:"c"},{id:"d"}];
  assert.deepEqual(applySelection(untouched,"c",{entry:{id:"c",title:"Edited"},move:"a"}).map(x=>x.id),["a","c","b","d"]);
  assert.deepEqual(applySelection(untouched,"c",{deleted:true}).map(x=>x.id),["a","b","d"]);
  const {targetBranch}=await import("../github.mjs");
- assert.throws(()=>targetBranch({...env,GITHUB_REPOSITORY:"HamShena-404/HamShena-404.github.io"},"production"),/無効/);
+ for(const flag of [undefined,"false",true]){
+  assert.throws(()=>targetBranch({...env,ENABLE_PRODUCTION:flag,ENABLE_SANDBOX:"true"},"production"),{status:403});
+ }
+ for(const target of ["preview","production"]){
+  assert.throws(()=>targetBranch({...env,GITHUB_REPOSITORY:"HamShena-404/ham404-cms-sandbox"},target),{status:403});
+ }
+ assert.throws(()=>targetBranch({...env,PRODUCTION_BRANCH:"other"},"production"),{status:403});
  if(process.env.HAM_PLAYWRIGHT){
   const {chromium}=req(process.env.HAM_PLAYWRIGHT);
   const browser=await chromium.launch({executablePath:process.env.HAM_CHROMIUM||"/usr/bin/chromium",args:["--no-sandbox"]});
@@ -215,7 +261,7 @@ try{
     await page.locator("#back").click();
     await page.getByRole("button",{name:"GUIDE",exact:true}).click();
     await page.locator("#entries button").first().waitFor();
-    await page.waitForFunction(count=>document.querySelectorAll("#entries button").length===count,width===390?6:7);
+    await page.waitForFunction(count=>document.querySelectorAll("#entries button").length===count,width===390?7:8);
     if(width===390){
       await page.locator("#new").click();
       await page.locator("#field-title").fill("Mobile draft");
@@ -232,5 +278,5 @@ try{
    console.log("PASS: Chromium layout, navigation, history and literal XSS text at 390, 768 and 1280 px.");
   }finally{await browser.close();}
  }
- console.log("PASS: authenticated D1 migration and restoration of 8 records, private R2, CSRF, URL/upload validation, GitHub-free draft saves, CAS, selective publish, deployment failure and lost-response recovery (mocked external services).");
+ console.log("PASS: authenticated D1 migration and restoration of 8 records, private R2, CSRF, URL/upload validation, GitHub-free draft saves, CAS, selective publish, shared-image deletion and restoration, deployment failure and lost-response recovery (mocked external services).");
 }finally{await mf.dispose();await mock.close();}

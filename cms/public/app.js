@@ -2,6 +2,20 @@ const $=id=>document.getElementById(id);
 const site="https://hamshena-404.github.io/";
 const state={kind:"prompt",items:[],record:null,dirty:false,session:null,operation:null,busy:false};
 const status=text=>{$("status").textContent=text;};
+const errors=["page-error","editor-error","modal-error"];
+function clearErrors(){
+  for(const id of errors){
+    $(id).hidden=true;
+    $(id).textContent="";
+  }
+}
+function showError(message){
+  const id=$("modal").open?"modal-error":$("editor").hidden?"page-error":"editor-error";
+  const alert=$(id);
+  alert.hidden=false;
+  alert.textContent=message;
+  alert.focus();
+}
 const setDirty=value=>{state.dirty=value;};
 const safeOpen=()=>!state.dirty||confirm("未保存の変更を破棄しますか？");
 const type=()=>state.session.schemas[state.kind];
@@ -18,7 +32,7 @@ async function api(path,body) {
   const response=await fetch(path,{method:body===undefined?"GET":"POST",headers,
     body:body===undefined||body instanceof Blob?body:JSON.stringify(body),cache:"no-store",redirect:"error"});
   const json=await response.json().catch(()=>({}));
-  if(!response.ok)throw new Error(json.error||"認証または通信を確認してください。");
+  if(!response.ok)throw new Error(json.error||`操作に失敗しました（HTTP ${response.status}）。認証または通信を確認してください。`);
   return json;
 }
 function run(task){
@@ -26,7 +40,8 @@ function run(task){
     event?.preventDefault();
     if(state.busy)return;
     state.busy=true;
-    try{await task(event);}catch(error){status(error.message||"操作に失敗しました。");}
+    clearErrors();
+    try{await task(event);}catch(error){showError(error.message||"操作に失敗しました。");}
     finally{state.busy=false;}
   };
 }
@@ -170,13 +185,29 @@ function promptValues(){
     generationSettingsImages:read("generationSettingsImages","image","caption").map(row=>({...row,image:row.image.trim()})),
   };
 }
+const jstTime = new Intl.DateTimeFormat("ja-JP", {
+  timeZone:"Asia/Tokyo", year:"numeric", month:"2-digit", day:"2-digit",
+  hour:"2-digit", minute:"2-digit", second:"2-digit", hourCycle:"h23"
+});
+function displayTime(value){
+  if(!value)return "";
+  const utc=/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value)
+    ? value.replace(" ","T")+"Z" : value;
+  const date=new Date(utc);
+  return Number.isNaN(date.valueOf())?"":jstTime.format(date)+" JST";
+}
 function open(row){
+  clearErrors();
   state.record=row;
   state.operation=row?.operation??null;
   setDirty(false);
   $("editor").hidden=false;$("work").classList.add("editing");
   $("heading").textContent=itemName(row);
   $("fields").replaceChildren();
+  $("published-on").value=row?.payload.publishedOnOverride??"";
+  $("saved-at").textContent=row?.created?"保存日時 "+displayTime(row.created):"";
+  $("update-date").checked=true;
+  $("update-date-choice").hidden=!row?.version;
   const spec=type();
   for(const [field,title] of Object.entries(spec.fields)){
     const label=element("label",title);
@@ -198,7 +229,7 @@ function open(row){
   $("release-status").textContent="";
   renderList();
 }
-function returnList(){state.record=null;setDirty(false);$("editor").hidden=true;$("work").classList.remove("editing");renderList();}
+function returnList(){clearErrors();state.record=null;setDirty(false);$("editor").hidden=true;$("work").classList.remove("editing");renderList();}
 function values(){
   const spec=type();
   const original=Object.fromEntries(Object.keys(spec.fields).map(field=>{
@@ -221,7 +252,7 @@ async function check(){
   if(!state.operation)return;
   const value=await api("/api/operation/"+state.operation);
   const message={planned:"差分確認後の実行待ち",committing:"コミットを処理中",committed:"GitHub コミット済み",unknown:"コミットの成否を確認できません",conflict:"ブランチの更新を検出しました"}[value.state];
-  const detail=[message,value.commit_sha].filter(Boolean);
+  const detail=[message,value.commit_sha,value.created?"反映受付 "+displayTime(value.created):""].filter(Boolean);
   for(const item of value.status?.items??[]) detail.push(`${item.name} ${item.result??item.status}`);
   if(value.verified){detail.push("公開データを確認済み");await list();}
   $("release-status").textContent=detail.join(" / ");
@@ -234,14 +265,14 @@ async function check(){
     $("release-status").append(" · ",link);
   }
   if(value.status?.items?.some(x=>x.result&&x.result!=="success"))
-    status("デプロイが成功していません。ビルド結果を確認してください。");
+    showError("デプロイが成功していません。ビルド結果を確認してください。");
   else if(value.status?.ready&&value.target==="production"&&!value.verified)
     status("Pages ビルドは成功しました。公開データの一致を確認中です。");
 }
 async function plan(target) {
   if(state.dirty)throw new Error("先に下書きを保存してください。");
   const row=state.record;
-  const change=await api(specPath("plan",row.id),{target,version:row.version});
+  const change=await api(specPath("plan",row.id),{target,version:row.version,updateDate:$("update-date").checked});
   state.operation=change.id;$("check").hidden=false;
   const summary=element("p",`${change.branch} / ${change.file} / 順番 ${change.oldPosition||"なし"} → ${change.newPosition||"なし"}`);
   const images=element("p","追加画像 "+(change.images.join("、")||"なし"));
@@ -264,7 +295,7 @@ $("kinds").onclick=run(async e=>{
   await list();
 });
 $("form").oninput=()=>setDirty(true);
-$("form").onsubmit=run(()=>saved("save",state.record,{entry:values(),move:$("move").value}));
+$("form").onsubmit=run(()=>saved("save",state.record,{entry:values(),move:$("move").value,publishedOnOverride:$("published-on").value}));
 $("new").onclick=()=>{if(!state.busy&&safeOpen())open(null);};
 $("back").onclick=()=>{if(!state.busy&&safeOpen())returnList();};
 $("reload").onclick=run(async()=>{if(safeOpen()){returnList();await list();status("一覧を更新しました。");}});
@@ -283,7 +314,7 @@ $("history").onclick=run(async()=>{
   if(state.dirty)throw new Error("先に下書きを保存してください。");
   const record=state.record,history=await api(specPath("items",record.id));
   modal("版履歴",history.map(row=>{
-    const p=element("p"),button=element("button",`v${row.version} · ${row.created}${row.payload.deleted?" · 削除":""} を復元`);
+    const p=element("p"),button=element("button",`v${row.version} · ${displayTime(row.created)}${row.payload.deleted?" · 削除":""} を復元`);
     button.disabled=row.version===record.version;
     button.onclick=run(async()=>{await saved("restore",record,{version:row.version});$("modal").close();});
     p.append(button);return p;
