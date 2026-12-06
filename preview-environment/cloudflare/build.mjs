@@ -100,7 +100,7 @@ try {
   await rename(temp, join(output, mode));
   if (mode === "site") {
     const report = JSON.stringify({ type: "ham404-revision", branch, sha });
-    const reporter = `if (window.parent !== window) window.parent.postMessage(${report}, ${JSON.stringify(control)});`;
+    const reporter = `if (window.parent !== window) window.parent.postMessage({...${report}, navigation: new URL(location.href).searchParams.get("preview")}, ${JSON.stringify(control)});`;
     await writeFile(join(output, "site-config.mjs"),
       `export const controlOrigin = ${JSON.stringify(control)};\nexport const reporter = ${JSON.stringify(reporter)};\n`);
   }
