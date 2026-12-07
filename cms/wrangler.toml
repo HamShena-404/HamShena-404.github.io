@@ -22,7 +22,7 @@ PREVIEW_SITE_CHECK = "Workers Builds: ham404-preview-site"
 [[d1_databases]]
 binding = "DB"
 database_name = "ham404-cms"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "3f1f27c5-e38e-4330-a50b-039a717c0745"
 
 [[r2_buckets]]
 binding = "MEDIA"
