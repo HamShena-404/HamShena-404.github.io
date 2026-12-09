@@ -11,5 +11,17 @@
     ],
     "image": "ham.WEBP",
     "service": "pixai"
+  },
+  {
+    "id": "d4f8b6e1-d37f-4b60-acdd-c9165b814907",
+    "title": "R2_UPLOAD_TEST",
+    "category": "TEST",
+    "description": "R2画像保存機能の動作検証用",
+    "prompt": "test image",
+    "image": "cms-media/b7d9d62d51735ad0f8f88d53d30edb2fb8961e1065d67a9eea436e0c0b1a7faa.png",
+    "tags": [
+      "test"
+    ],
+    "service": "pixai"
   }
 ]
