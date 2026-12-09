@@ -9,6 +9,7 @@
       "代理",
       "キャラクター生成"
     ],
-    "image": "ham.WEBP"
+    "image": "ham.WEBP",
+    "service": "pixai"
   }
 ]
