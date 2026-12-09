@@ -1,0 +1,4 @@
+exclude:
+  - admin.html
+  - character-admin.html
+  - guide-admin.html
