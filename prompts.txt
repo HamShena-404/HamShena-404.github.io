@@ -23,6 +23,7 @@
     "image": "cms-media/e909ab627c5170971f3222fab0b160ee69e42ffc9412224a91df690f1c4554a7.webp",
     "tags": [],
     "service": "pixai",
-    "publishedOn": "2026-12-10"
+    "publishedOn": "2026-12-10",
+    "updatedOn": "2026-12-10"
   }
 ]
