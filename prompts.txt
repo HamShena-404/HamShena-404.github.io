@@ -206,7 +206,7 @@
   {
     "id": "1ff40441-bcda-43e4-bc86-7cd4a898620b",
     "title": "YEAR-END GIRL",
-    "category": "YEAR-END ",
+    "category": "YEAR-END",
     "description": "■ STYLE■ CHARACTER■ HAIR■ FACEは空けてます！良いお年を～！",
     "prompt": "■ STYLE\n\n■ QUALITY\nbest quality, masterpiece, very aesthetic,\n\n■ SCENE\n1girl, end-of-year preparations, Japanese New Year preparations, preparing osechi ryori, busy cooking, humorous everyday life, comedic atmosphere, expressive manga visual effects,\n\n■ BACKGROUND\nJapanese home kitchen, kitchen counter, many dishes of freshly prepared traditional Japanese New Year food, open lacquered jubako boxes, datemaki, black soybeans, simmered vegetables, cooked shrimp, red and white kamaboko, chestnut kinton, cooking utensils, cutting board, pots and pans, steam rising from freshly cooked food, busy kitchen filled with food preparations,\n\n■ COMPOSITION\nportrait composition, waist-up, medium close-up, slightly elevated camera angle, main character positioned on the right side of the image, kitchen counter across the foreground, open osechi box prominently visible at the bottom of the image, both face and hands clearly visible, reserved space in the upper left corner for a large thought bubble,\n\n■ MANGA EFFECTS\n1.4::large cloud-shaped thought bubble in the upper left corner ::,\nsmall round thought bubbles connecting the large cloud-shaped bubble to the main character's head,\n\n1.3::exaggerated floating manga sweat drops around the main character's head ::,\ncartoon sweat symbols, flying sweat droplets, flustered motion lines, humorous visual storytelling,\n\n■ THOUGHT BUBBLE\nA miniature chibi version of the same character appears entirely inside the large cloud-shaped thought bubble.\n\nThe chibi character is relaxing comfortably under a thick kotatsu blanket, happily eating delicious osechi with chopsticks. A beautifully completed osechi jubako box sits on the low kotatsu table.\n\nChibi illustration inside the thought bubble only, closed smiling eyes, blissful smile, relaxed expression, fluffy kotatsu blanket, cozy Japanese room, small floating happiness symbols, peaceful New Year atmosphere.\n\nA humorous contrast between the frantic reality outside the thought bubble and the peaceful ideal New Year inside it.\n\n■ LIGHTING\nwarm indoor kitchen lighting, soft winter daylight from the kitchen window, warm golden lighting inside the thought bubble, cozy seasonal atmosphere,",
     "image": "cms-media/e1293f0bf905f751224ba095903b0a9c089acdba03f4211a208b0158f30dce9b.webp",
@@ -219,7 +219,8 @@
         "name": ""
       }
     ],
-    "publishedOn": "2026-12-26"
+    "publishedOn": "2026-12-26",
+    "updatedOn": "2026-12-26"
   },
   {
     "id": "7a20fa7d-745a-4d39-b3ff-fa36f7ce0236",
