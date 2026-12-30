@@ -261,14 +261,14 @@ function open(row){
   const spec=type();
   for(const [field,title] of Object.entries(spec.fields)){
     const label=element("label",title);
-    const input=element(spec.arrays.includes(field)||["prompt","description","body","summary","profile","fashion"].includes(field)?"textarea":"input");
+    const input=element(spec.arrays.includes(field)||["prompt","description","body","dopaDescription","summary","profile","fashion"].includes(field)?"textarea":"input");
     input.id="field-"+field;input.required=spec.required.includes(field);
     const value=row?.payload.entry?.[field]??"";
     input.value=Array.isArray(value)?value.join(field==="tags"?", ":"\n"):value;
     label.append(input);$("fields").append(label);
     if(spec.images.includes(field))$("fields").append(attachment(field,input));
+    if(state.kind==="guide"&&field==="images")zipEditor(row?.payload.entry??{});
   }
-  if(state.kind==="guide")zipEditor(row?.payload.entry??{});
   if(state.kind==="prompt")promptFields(row?.payload.entry??{});
   $("move").replaceChildren(new Option("既存の順番を維持",""),new Option("先頭へ","first"),
     ...state.items.filter(x=>x.id!==row?.id&&!x.payload.deleted).map(x=>new Option(itemName(x)+" の後ろ",x.id)));

@@ -2,7 +2,7 @@ export const promptServices = {zeta:"zeta",pixai:"PixAI",nai:"NAI（NovelAI）"}
 export const schemas = {
   prompt: { file: "prompts.txt", fields: { title:"タイトル",category:"カテゴリー",description:"説明文",prompt:"POSITIVE PROMPT",image:"GENERATION SAMPLES / 生成サンプル画像",tags:"タグ" }, required:["title","category","prompt"], arrays:["tags"], images:["image"] },
   character: { file:"characters.txt", fields:{ name:"名前",en:"英字表記",summary:"短い紹介文",image:"メイン画像",profile:"公開プロフィール",fashion:"服装",spotify:"Spotify プレイリスト",zeta:"zeta URL",gallery:"ギャラリー画像" }, required:["name"], arrays:["gallery"],images:["image","gallery"] },
-  guide: { file:"guides.txt", fields:{ title:"タイトル",en:"英字タイトル",category:"カテゴリー",summary:"短い紹介文",body:"解説本文",prompt:"コピー用プロンプト",images:"参考画像",links:"参考リンク" }, required:["title","prompt"],arrays:["images","links"],images:["images"] },
+  guide: { file:"guides.txt", fields:{ title:"タイトル",en:"英字タイトル",category:"カテゴリー",summary:"短い紹介文",images:"参考画像",dopaDescription:"ドパ向け説明（任意）",prompt:"質問用プロンプト",body:"解説本文",links:"参考リンク" }, required:["title","prompt"],arrays:["images","links"],images:["images"] },
 };
 export const idPattern = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
 export const imagePath = /^cms-media\/[a-f0-9]{64}\.(?:jpg|png|webp)$/;
@@ -33,7 +33,7 @@ export function normalize(kind,id,input,base={}, { legacy=false }={}) {
     const value=input[key] ?? (spec.arrays.includes(key)?[]:"");
     if (spec.arrays.includes(key)) {
       if(!Array.isArray(value)||value.length>50||value.some(x=>typeof x!=="string"||x.length>2048)) fail("リスト項目が不正です。");
-    } else if(typeof value!=="string" || value.length>(["prompt","body","profile","fashion"].includes(key)?100000:2048)) fail("入力項目の型または長さが不正です。");
+    } else if(typeof value!=="string" || value.length>(["prompt","body","dopaDescription","profile","fashion"].includes(key)?100000:2048)) fail("入力項目の型または長さが不正です。");
     if(spec.required.includes(key) && !value.trim()) fail(`${spec.fields[key]}を入力してください。`);
     if(!legacy) {
       if(spec.images.includes(key)) for(const ref of [].concat(value)) link(ref,true,true);
