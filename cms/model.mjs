@@ -47,6 +47,7 @@ export function normalize(kind,id,input,base={}, { legacy=false }={}) {
     // Keep absent optional fields absent when importing legacy records.
     if(!legacy || Object.hasOwn(input,key)) entry[key]=value;
   }
+  if(kind==="guide"&&Object.hasOwn(input,"downloads")) entry.downloads=guideDownloads(input.downloads);
   if(kind==="prompt") normalizePromptDetails(entry,input,legacy);
   if(new TextEncoder().encode(JSON.stringify(entry)).length>800000) fail("登録データが大きすぎます。");
   return entry;
@@ -103,4 +104,21 @@ export function applySelection(rows,id,payload) {
     output.splice(target,0,payload.entry);
   }
   return output;
+}
+
+// Attachments are immutable. Only the release step maps draft keys to site paths.
+export const zipLimit=4*1024*1024;
+export function guideDownloads(rows){
+  if(!Array.isArray(rows)||rows.length>8)fail("ZIPは8件までです。");
+  const seen=new Set();
+  return rows.map(row=>{
+    const {path,name,size,label}=row??{};
+    if(typeof path!=="string"||!/^(?:draft-zips|guide-zips)\/[a-f0-9]{64}\.zip$/.test(path)||
+       typeof name!=="string"||!/^([^\/\\:*?"<>|\x00-\x1f\x7f]{1,160})\.zip$/i.test(name)||
+       !Number.isSafeInteger(size)||size<22||size>zipLimit||typeof label!=="string"||label.length>100)
+      fail("ZIPのファイル名・サイズ・表示名を確認してください。");
+    if(seen.has(name.toLowerCase()))fail("同名のZIPがあります。元の添付を外してから追加してください。");
+    seen.add(name.toLowerCase());
+    return {path,name,size,label:label.trim()};
+  });
 }

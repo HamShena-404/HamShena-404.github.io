@@ -67,7 +67,7 @@ async function buildSite(path) {
     const parts = file.split("/");
     if (parts.some(part => part.startsWith(".") || part === "preview-environment" || part === "cms" ||
         part === "__ham404" || part === "node_modules") ||
-        !extensions.has(extname(file).toLowerCase())) continue;
+        (!extensions.has(extname(file).toLowerCase())&&!/^guide-zips\/[a-f0-9]{64}\.zip$/.test(file))) continue;
     const source = join(repo, file);
     if (!(await lstat(source)).isFile() ||
         !(await Promise.all(parts.slice(0, -1).map((_, i) =>

@@ -1,6 +1,6 @@
 import {assetKey,HttpError,idPattern,normalize,parseCollection,schema,schemas,promptServices} from "./model.mjs";
 import {csrfToken,enforceWrite,identity,limitedBody} from "./security.mjs";
-import {upload} from "./media.mjs";
+import {upload,uploadZip} from "./media.mjs";
 import {productionRepository,repoApi} from "./github.mjs";
 import {execution,makePlan} from "./releases.mjs";
 import {dateOverride,restoreDateSettings} from "./dates.mjs";
@@ -85,6 +85,7 @@ async function api(request,url,claim,env) {
   if(method==="GET"&&action==="operation")return json(await execution(env,claim.sub,urlID(kindOrId)));
   if(method!=="POST")throw new HttpError(404,"エンドポイントが見つかりません。");
   await enforceWrite(request,claim,env);
+  if(url.pathname==="/api/guide-zip")return json(await uploadZip(request,env.MEDIA),201);
   if(action==="upload")return json(await upload(request,env.MEDIA),201);
   const body=await requestJSON(request);
   if(action==="commit")return json(await execution(env,claim.sub,urlID(body.plan),true));

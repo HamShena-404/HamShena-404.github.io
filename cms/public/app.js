@@ -196,6 +196,56 @@ function displayTime(value){
   const date=new Date(utc);
   return Number.isNaN(date.valueOf())?"":jstTime.format(date)+" JST";
 }
+let readDownloads;
+function zipEditor(entry){
+  const box=element("fieldset"),list=element("div"),picker=element("input"),hint=element("p");
+  const rows=(entry.downloads||[]).map(z=>({...z}));
+  readDownloads=()=>rows.map(z=>({...z}));
+  function draw(){
+    list.replaceChildren();
+    for(const row of rows){
+      const group=element("fieldset"),label=element("label","表示名（任意）"),input=element("input"),remove=element("button","添付を外す");
+      input.value=row.label;input.placeholder=row.name;input.maxLength=100;
+      input.oninput=()=>{row.label=input.value;setDirty(true)};
+      label.append(input);remove.type="button";
+      remove.onclick=()=>{
+        if(state.busy)return;
+        rows.splice(rows.indexOf(row),1);setDirty(true);draw();
+        hint.textContent="下書き保存後に反映されます。過去に公開したファイルはGitHubに残ります。";
+      };
+      group.append(element("p",row.name+" · "+(row.size/1024).toFixed(1)+" KB"),label,remove);
+      list.append(group);
+    }
+  }
+  picker.type="file";picker.multiple=true;picker.accept=".zip,application/zip,application/x-zip-compressed";
+  const pick=element("label","配布するZIPを選択（複数可）");pick.append(picker);
+  hint.setAttribute("role","status");
+  picker.onchange=run(async()=>{
+    const files=Array.from(picker.files);picker.value="";
+    if(rows.length+files.length>8)throw Error("ZIPは8件までです。");
+    const names=new Set(rows.map(z=>z.name.toLowerCase()));
+    for(const f of files){
+      if(!/^[^\/\\:*?"<>|\x00-\x1f\x7f]{1,160}\.zip$/i.test(f.name)||f.size>4194304)throw Error("4 MB以下のZIPを選択してください。");
+      if(names.has(f.name.toLowerCase()))throw Error("同名のZIPがあります。差し替える場合は元の添付を外してください。");
+      names.add(f.name.toLowerCase());
+    }
+    picker.disabled=true;
+    try{
+      const pending=[];
+      for(const f of files){
+        hint.textContent=f.name+" を非公開で保存しています…";
+        const info=await api("/api/guide-zip",f.slice(0,f.size,"application/zip"));
+        pending.push({path:info.path,size:info.size,name:f.name,label:f.name.slice(0,-4).slice(0,100).replaceAll("_"," ")});
+      }
+      rows.push(...pending);draw();setDirty(true);
+      hint.textContent="ZIPを非公開で保存しました。下書きを保存して記事に紐付けてください。";
+    }catch(e){hint.textContent="今回選んだZIPは記事に追加されていません。";throw e}
+    finally{picker.disabled=false}
+  });
+  box.className="guide-files";
+  box.append(element("legend","DOWNLOAD / ZIP配布"),element("p","各4 MB・最大8件。新たに反映する画像とZIPは合計8 MBまで。制作版に反映した時点で公開GitHubに残ります。個人情報を含むZIPは添付しないでください。"),list,pick,hint);
+  draw();$("fields").append(box);
+}
 function open(row){
   clearErrors();
   state.record=row;
@@ -218,6 +268,7 @@ function open(row){
     label.append(input);$("fields").append(label);
     if(spec.images.includes(field))$("fields").append(attachment(field,input));
   }
+  if(state.kind==="guide")zipEditor(row?.payload.entry??{});
   if(state.kind==="prompt")promptFields(row?.payload.entry??{});
   $("move").replaceChildren(new Option("既存の順番を維持",""),new Option("先頭へ","first"),
     ...state.items.filter(x=>x.id!==row?.id&&!x.payload.deleted).map(x=>new Option(itemName(x)+" の後ろ",x.id)));
@@ -236,6 +287,7 @@ function values(){
     const text=$("field-"+field).value;
     return [field,spec.arrays.includes(field)?text.split(field==="tags"?/[,、]/:/\r?\n/).map(x=>x.trim()).filter(Boolean):text];
   }));
+  if(state.kind==="guide"){const rows=readDownloads();if(rows.length||state.record?.payload.entry?.downloads)original.downloads=rows;}
   return state.kind==="prompt"?{...original,...promptValues()}:original;
 }
 async function saved(action,record,params){
@@ -275,9 +327,9 @@ async function plan(target) {
   const change=await api(specPath("plan",row.id),{target,version:row.version,updateDate:$("update-date").checked});
   state.operation=change.id;$("check").hidden=false;
   const summary=element("p",`${change.branch} / ${change.file} / 順番 ${change.oldPosition||"なし"} → ${change.newPosition||"なし"}`);
-  const images=element("p","追加画像 "+(change.images.join("、")||"なし"));
+  const images=element("p","追加ファイル "+(change.images.join("、")||"なし"));
   const before=element("pre",JSON.stringify(change.before,null,2)),after=element("pre",JSON.stringify(change.after,null,2));
-  const note=element("p",target==="preview"?"この反映で本文と対象画像が公開 GitHub リポジトリに記録されます。":"この操作は対象1件を GitHub Pages の公開元に反映します。");
+  const note=element("p",target==="preview"?"この反映で本文と添付ファイル（ZIPを含む）が公開 GitHub リポジトリに記録されます。":"この操作は対象1件を GitHub Pages の公開元に反映します。");
   modal(target==="preview"?"制作版への反映":"本番公開",[
     note,summary,images,element("h3","変更前"),before,element("h3","変更後"),after
   ],async()=>{

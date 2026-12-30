@@ -1,4 +1,4 @@
-import {applySelection,assetKey,imagePath,HttpError,parseCollection,schema,shaPattern} from "./model.mjs";
+import {guideDownloads,applySelection,assetKey,imagePath,HttpError,parseCollection,schema,shaPattern} from "./model.mjs";
 import {base64,hash} from "./security.mjs";
 import {repoApi,targetBranch,text64} from "./github.mjs";
 import {releaseDates,tokyoDay} from "./dates.mjs";
@@ -30,6 +30,23 @@ async function translateImages(kind,payload,github,head,bucket,includeBytes) {
     const settings=[];
     for(const row of entry.generationSettingsImages) settings.push({...row,image:await translate(row.image)});
     entry.generationSettingsImages=settings;
+  }
+  if(!payload.deleted&&kind==="guide"&&entry.downloads!==undefined){
+    const downloads=[];
+    for(const zip of guideDownloads(entry.downloads)){
+      const name=zip.path.split("/")[1],path="guide-zips/"+name;
+      if(!images.has(path)&&!await github.fileExists(path,head)){
+        const object=await bucket.get("draft-zips/"+name);
+        if(!object||object.size!==zip.size)throw new HttpError(409,"保存したZIPが見つかりません。再添付してください。");
+        const total=[...images.values()].reduce((n,f)=>n+f.size,zip.size);
+        if(total>8*1024*1024)throw new HttpError(413,"新規画像とZIPは一度に合計8 MBまでです。");
+        const bytes=new Uint8Array(await object.arrayBuffer());
+        if(await hash(bytes)!==name.slice(0,64))throw new HttpError(409,"ZIPの内容が一致しません。");
+        images.set(path,{size:zip.size,...(includeBytes?{contents:base64(bytes)}:{})});
+      }
+      downloads.push({...zip,path});
+    }
+    entry.downloads=downloads;
   }
   if([...images.values()].reduce((sum,x)=>sum+x.size,0)>8*1024*1024)throw new HttpError(413,"一度に反映する画像が 8 MB を超えています。");
   return {payload:{...payload,entry},images};

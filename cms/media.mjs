@@ -51,3 +51,32 @@ export async function upload(request,bucket) {
   await bucket.put(key,bytes,{httpMetadata:{contentType:info.mime}});
   return {key,...info};
 }
+
+import {zipLimit} from "./model.mjs";
+export async function uploadZip(request,bucket){
+  const bytes=await limitedBody(request,zipLimit);
+  const bad=()=>{throw new HttpError(415,"通常のZIPを選んでください。空・暗号化・分割ZIPは使用できません。")};
+  const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  const u16=i=>v.getUint16(i,true),u32=i=>v.getUint32(i,true);
+  if(bytes.length<22||u32(0)!==0x04034b50)bad();
+  let end=bytes.length-22;
+  while(end>=0&&(u32(end)!==0x06054b50||end+22+u16(end+20)!==bytes.length))end--;
+  if(end<0||u16(end+4)||u16(end+6)||!u16(end+10)||u16(end+8)!==u16(end+10))bad();
+  let p=u32(end+16);
+  const directory=p;
+  if(directory+u32(end+12)!==end)bad();
+  for(let i=0;i<u16(end+10);i++){
+    if(p+46>end||u32(p)!==0x02014b50||u16(p+8)&1||u16(p+34))bad();
+    const local=u32(p+42),length=u16(p+28);
+    if(!length||p+46+length>end||local+30>directory||u32(local)!==0x04034b50||
+        u16(local+6)&1||u16(local+26)!==length||local+30+length+u16(local+28)+u32(p+20)>directory)bad();
+    const name=bytes.subarray(p+46,p+46+length);
+    if(name.some((c,j)=>c!==bytes[local+30+j])||name.includes(0)||
+      /(^[\\/]|^[A-Za-z]:|(?:^|[\\/])\.\.(?:[\\/]|$))/.test(new TextDecoder().decode(name)))bad();
+    p+=46+length+u16(p+30)+u16(p+32);
+  }
+  if(p!==end)bad();
+  const path="draft-zips/"+await hash(bytes)+".zip";
+  await bucket.put(path,bytes,{httpMetadata:{contentType:"application/zip"}});
+  return {path,size:bytes.length};
+}
